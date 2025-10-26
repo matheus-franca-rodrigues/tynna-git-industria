@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestão de Produção e Estoque Tynna</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            font-family: 'Inter', sans-serif;
+        }
+        .message-box {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease-in-out;
+            max-width: 90%;
+            word-wrap: break-word;
+        }
+        .markdown-content pre {
+            background-color: #2d3748;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+        }
+        /* Estilos de ícones Lucide para manter a cor */
+        .lucide {
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-900 text-gray-100 p-4 sm:p-8">
+
+    <!-- Caixa de Mensagem (Toasts) -->
+    <div id="message-container"></div>
+
+    <header class="mb-8">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white flex items-center">
+            <i data-lucide="factory" class="w-8 h-8 mr-3 text-red-500"></i>
+            Sistema de Gestão de Produção e Estoque Tynna
+        </h1>
+        <p class="mt-2 text-gray-400">Defina as Listas de Materiais (BOM), gerencie o estoque dos insumos e simule a fabricação com baixa automática de estoque.</p>
+        
+        <!-- Botões de Ação -->
+        <div class="mt-4 flex flex-wrap gap-3">
+            <button id="btn-new-material" class="flex items-center py-2 px-4 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-medium transition" title="Adicionar um novo insumo ou embalagem">
+                <i data-lucide="package" class="w-4 h-4 mr-2"></i>
+                Novo Insumo/Embalagem
+            </button>
+            <button id="btn-new-product" class="flex items-center py-2 px-4 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium transition" title="Adicionar um novo produto acabado">
+                <i data-lucide="factory" class="w-4 h-4 mr-2"></i>
+                Novo Produto Acabado
+            </button>
+            <button id="btn-report-modal" class="hidden flex items-center py-2 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium transition" title="Visualizar o relatório da última ordem de fabricação concluída">
+                <i data-lucide="file-text" class="w-4 h-4 mr-2"></i>
+                Visualizar/Exportar Último Relatório
+            </button>
+            <div id="user-id-display" class="text-xs text-gray-400 flex items-center p-2 border border-gray-700 rounded-lg">
+                Usuário ID: Carregando...
+            </div>
+        </div>
+    </header>
+
+    <!-- Seção 1: Estoque de Insumos e Embalagens -->
+    <section class="mb-10 p-6 bg-gray-800 rounded-xl shadow-xl">
+        <h2 class="text-2xl font-bold text-gray-100 mb-4 flex items-center">
+            <i data-lucide="package" class="w-6 h-6 mr-2 text-indigo-500"></i>
+            Estoque de Insumos e Embalagens
+        </h2>
+        <div id="materials-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Cards de materiais serão injetados aqui -->
+        </div>
+    </section>
+
+    <!-- Seção 2: Produtos Acabados e BOM -->
+    <section class="mb-10 p-6 bg-gray-800 rounded-xl shadow-xl">
+        <h2 class="text-2xl font-bold text-gray-100 mb-4 flex items-center">
+            <i data-lucide="edit" class="w-6 h-6 mr-2 text-blue-400"></i>
+            Produtos Acabados e Listas de Materiais (BOM)
+        </h2>
+        <div id="products-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Cards de produtos serão injetados aqui -->
+        </div>
+    </section>
+
+    <!-- Seção 3: Ordem de Fabricação (Baixa de Estoque) -->
+    <section class="p-6 bg-blue-900 rounded-xl shadow-xl border border-blue-700">
+        <h2 class="text-2xl font-bold text-gray-100 mb-4 flex items-center">
+            <i data-lucide="refresh-ccw" class="w-6 h-6 mr-2 text-red-400"></i>
+            Ordem de Fabricação (Baixa de Estoque)
+        </h2>
+        <div class="flex flex-col sm:flex-row gap-4 items-end">
+            <!-- Produto -->
+            <div class="flex-1 w-full sm:w-auto">
+                <label for="production-product-select" class="block text-sm font-medium text-gray-300">Produto a Fabricar</label>
+                <select
+                    id="production-product-select"
+                    class="mt-1 w-full p-3 border border-gray-600 rounded-lg focus:ring-red-500 focus:border-red-500 shadow-sm bg-gray-900 text-white"
+                >
+                    <option value="" disabled selected>Selecione o Produto</option>
+                    <!-- Opções de produtos serão injetadas aqui -->
+                </select>
+            </div>
+
+            <!-- Quantidade -->
+            <div class="w-full sm:w-32">
+                <label for="production-quantity-input" class="block text-sm font-medium text-gray-300">Quantidade</label>
+                <input
+                    id="production-quantity-input"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value="1"
+                    class="mt-1 w-full p-3 border border-gray-600 rounded-lg focus:ring-red-500 focus:border-red-500 shadow-sm text-center bg-gray-900 text-white"
+                />
+            </div>
+
+            <!-- Botões -->
+            <button id="btn-check-feasibility" class="w-full sm:w-auto mt-2 sm:mt-0 py-3 px-6 inline-flex items-center justify-center border border-transparent text-sm font-medium rounded-lg text-white bg-orange-500 hover:bg-orange-600 transition disabled:bg-gray-400 disabled:cursor-not-allowed shadow-md">
+                1. Checar Estoque
+            </button>
+
+            <button id="btn-execute-production" class="w-full sm:w-auto mt-2 sm:mt-0 py-3 px-6 inline-flex items-center justify-center border border-transparent text-sm font-medium rounded-lg text-white bg-red-600 hover:bg-red-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed shadow-md" disabled>
+                2. Executar Fabricação (Baixa Estoque)
+            </button>
+        </div>
+        <p class="mt-4 text-sm text-gray-300">
+            <span class="font-semibold">Importante:</span> A execução da fabricação só é liberada após a checagem positiva do estoque. A baixa de estoque é realizada automaticamente e de forma segura (via transação de banco de dados).
+        </p>
+    </section>
+
+    <!-- Containers para Modais -->
+    <div id="modal-container">
+        <!-- Modais serão injetados aqui -->
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, doc, setDoc, collection, query, onSnapshot, runTransaction, 
+            addDoc, updateDoc, getDoc 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Firebase and State Variables
+        let app, db, auth;
+        let userId = null;
+        let isAuthReady = false;
+        let materials = [];
+        let products = [];
+        let lastReport = null;
+        
+        // Modal State Variables
+        let isBomModalOpen = false;
+        let selectedProduct = null;
+        let tempBom = []; // Current state of BOM being edited
+        let materialToEditStock = null;
+        
+        // Production State Variables
+        let productionProductId = '';
+        let productionQuantity = 1;
+        let productionStatus = null; // 'checking' | 'ready' | 'producing' | null
+
+        // --- Configuração e Inicialização ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        if (Object.keys(firebaseConfig).length) {
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            // import { setLogLevel } from 'firebase/firestore'; setLogLevel('debug');
+        }
+
+        // --- Helpers ---
+
+        // Formata o estoque para exibição (com separador de milhar e 2 casas mínimas)
+        const formatStock = (number) => {
+            const num = parseFloat(number);
+            if (isNaN(num)) return '0,00';
+
+            // Usamos 8 casas decimais máximas para exibir a alta precisão
+            return new Intl.NumberFormat('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 8, 
+                useGrouping: true 
+            }).format(num);
+        };
+
+        // NOVO HELPER: Formata o número para ser usado em inputs (sem separador de milhar, com vírgula)
+        const formatInputQuantity = (number) => {
+            const num = parseFloat(number);
+            if (isNaN(num) || num === 0) return '0'; // Se for zero, retorna '0' para permitir a digitação
+
+            // Força a formatação pt-BR sem agrupamento, com até 8 casas decimais
+            return new Intl.NumberFormat('pt-BR', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 8,
+                useGrouping: false 
+            }).format(num);
+        };
+        
+        const showMessage = (msg, type = 'success', duration = 5000) => {
+            const container = document.getElementById('message-container');
+            const box = document.createElement('div');
+            const icon = type === 'success' 
+                ? '<i data-lucide="check-circle" class="w-5 h-5"></i>' 
+                : '<i data-lucide="x-circle" class="w-5 h-5"></i>';
+            const bgColor = type === 'success' ? 'bg-green-500' : 'bg-red-500';
+
+            box.className = `message-box p-4 rounded-lg flex items-center space-x-3 ${bgColor} text-white opacity-0 transition-opacity`;
+            box.innerHTML = `${icon} <div class="font-medium">${msg instanceof Node ? msg.outerHTML : msg}</div>`;
+            
+            // Renderiza os ícones do Lucide
+            lucide.createIcons();
+
+            container.appendChild(box);
+
+            // Animação de entrada
+            setTimeout(() => {
+                box.style.opacity = 1;
+            }, 10);
+
+            setTimeout(() => {
+                // Animação de saída
+                box.style.opacity = 0;
+                box.addEventListener('transitionend', () => box.remove());
+            }, duration);
+        };
+
+        const getMaterialNameById = (id) => {
+            return materials.find(m => m.id === id)?.name || 'Material Desconhecido';
+        };
+
+        const getMaterialUnitById = (id) => {
+            return materials.find(m => m.id === id)?.unit || 'UN';
+        };
+
+        // --- Funções de Renderização UI (Simulando React Components) ---
+
+        const renderMaterialCard = (material) => {
+            const isInsumo = material.type === 'Insumo';
+            const colorClass = isInsumo ? 'border-indigo-500 bg-gray-700' : 'border-emerald-500 bg-gray-700';
+
+            return `
+                <div class="p-4 rounded-xl shadow-lg border-l-4 ${colorClass}">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-semibold uppercase text-gray-400">${material.type}</p>
+                            <h3 class="text-lg font-bold text-white">${material.name}</h3>
+                        </div>
+                        <i data-lucide="package" class="w-6 h-6 text-gray-400"></i>
+                    </div>
+                    <p class="mt-2 text-2xl font-extrabold text-white">
+                        ${formatStock(material.stock)} <span class="text-base font-medium text-gray-400">${material.unit}</span>
+                    </p>
+                    <div class="mt-4">
+                        <button 
+                            data-material-id="${material.id}" 
+                            data-material-stock="${material.stock}"
+                            data-material-name="${material.name}"
+                            data-material-unit="${material.unit}"
+                            class="btn-open-stock-edit w-full inline-flex justify-center items-center py-2 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-amber-500 hover:bg-amber-600 transition duration-150"
+                        >
+                            <i data-lucide="edit" class="w-4 h-4 mr-2"></i> Ajustar Estoque Manual
+                        </button>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderProductCard = (product) => {
+            return `
+                <div class="p-4 rounded-xl shadow-lg border border-gray-700 bg-gray-800 flex flex-col justify-between h-full">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-xl font-bold text-white">${product.name}</h3>
+                        <i data-lucide="factory" class="w-6 h-6 text-yellow-500"></i>
+                    </div>
+                    <div class="mt-3 text-sm text-gray-400">
+                        <p>Materiais do Produto (BOM): ${product.bom?.length || 0} itens</p>
+                        <p>Unidade de Medida: ${product.unit}</p>
+                    </div>
+                    <div class="mt-4">
+                        <button
+                            data-product='${JSON.stringify(product)}'
+                            class="btn-open-bom w-full inline-flex justify-center items-center py-2 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 transition duration-150"
+                        >
+                            <i data-lucide="list" class="w-4 h-4 mr-2"></i> Gerenciar Lista de Materiais (BOM)
+                        </button>
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderMaterials = () => {
+            const container = document.getElementById('materials-container');
+            if (!container) return;
+
+            if (materials.length === 0) {
+                container.innerHTML = `<p class="col-span-4 text-center text-gray-400 italic">Nenhum insumo ou embalagem encontrado. Use os botões acima para cadastrar.</p>`;
+            } else {
+                container.innerHTML = materials.map(renderMaterialCard).join('');
+            }
+            lucide.createIcons();
+        };
+
+        const renderProducts = () => {
+            const container = document.getElementById('products-container');
+            if (!container) return;
+
+            if (products.length === 0) {
+                container.innerHTML = `<p class="col-span-3 text-center text-gray-400 italic">Nenhum produto acabado encontrado. Use os botões acima para cadastrar.</p>`;
+            } else {
+                container.innerHTML = products.map(renderProductCard).join('');
+            }
+            lucide.createIcons();
+        };
+
+        const renderProductionSelect = () => {
+            const select = document.getElementById('production-product-select');
+            if (!select) return;
+            
+            // Salva o valor atualmente selecionado
+            const currentSelectedId = select.value;
+            
+            select.innerHTML = '<option value="" disabled>Selecione o Produto</option>';
+
+            products.forEach(p => {
+                const option = document.createElement('option');
+                option.value = p.id;
+                option.textContent = `${p.name} (${p.unit})`;
+                select.appendChild(option);
+            });
+            
+            // Tenta restaurar a seleção após o refresh
+            if (products.some(p => p.id === currentSelectedId)) {
+                 select.value = currentSelectedId;
+                 productionProductId = currentSelectedId;
+            } else {
+                productionProductId = '';
+            }
+
+            // Atualiza o estado visual dos botões
+            updateProductionButtons();
+        };
+        
+        const updateProductionButtons = () => {
+            const btnCheck = document.getElementById('btn-check-feasibility');
+            const btnExecute = document.getElementById('btn-execute-production');
+            
+            if (!btnCheck || !btnExecute) return;
+
+            btnCheck.disabled = !productionProductId || productionQuantity <= 0 || productionStatus === 'checking' || productionStatus === 'producing';
+            btnExecute.disabled = productionStatus !== 'ready' || productionStatus === 'producing';
+
+            btnCheck.textContent = productionStatus === 'checking' ? 'Checando...' : '1. Checar Estoque';
+            btnExecute.textContent = productionStatus === 'producing' ? 'Executando...' : '2. Executar Fabricação (Baixa Estoque)';
+        };
+
+        const renderReportButton = () => {
+            const btn = document.getElementById('btn-report-modal');
+            if (btn) {
+                if (lastReport) {
+                    btn.classList.remove('hidden');
+                    btn.classList.add('animate-pulse');
+                } else {
+                    btn.classList.add('hidden');
+                    btn.classList.remove('animate-pulse');
+                }
+            }
+        };
+
+        const renderApp = () => {
+            renderMaterials();
+            renderProducts();
+            renderProductionSelect();
+            renderReportButton();
+            // Renderização dos modais é feita via função dedicada quando abertos
+        };
+
+
+        // --- Funções de Acesso ao Firebase (CRUD) ---
+
+        const MATERIALS_COLLECTION_PATH = () => `artifacts/${appId}/users/${userId}/materials`;
+        const PRODUCTS_COLLECTION_PATH = () => `artifacts/${appId}/users/${userId}/products`;
+
+        const handleAddMaterial = async (name, type, stockValue, unit) => {
+            if (!db || !userId) {
+                showMessage("Aguardando inicialização do sistema...", 'error');
+                return;
+            }
+            
+            // Tratamento de entrada para o estoque inicial (converte vírgula para ponto e remove separadores de milhar)
+            const cleanValue = String(stockValue).replace(/\./g, '').replace(',', '.');
+            const stock = parseFloat(cleanValue) || 0;
+            
+            if (stock < 0) {
+                 showMessage("O estoque inicial não pode ser negativo.", 'error');
+                 return;
+            }
+
+            try {
+                await addDoc(collection(db, MATERIALS_COLLECTION_PATH()), {
+                    name,
+                    type,
+                    stock: stock,
+                    unit,
+                });
+                showMessage(`Material "${name}" adicionado com sucesso!`, 'success');
+                closeModal('material');
+            } catch (e) {
+                console.error("Erro ao adicionar material:", e);
+                showMessage("Erro ao adicionar material. Verifique o console.", 'error');
+            }
+        };
+
+        const handleAddProduct = async (name, unit) => {
+            if (!db || !userId) {
+                showMessage("Aguardando inicialização do sistema...", 'error');
+                return;
+            }
+            try {
+                await addDoc(collection(db, PRODUCTS_COLLECTION_PATH()), {
+                    name,
+                    unit,
+                    bom: [],
+                });
+                showMessage(`Produto "${name}" adicionado com sucesso!`, 'success');
+                closeModal('product');
+            } catch (e) {
+                console.error("Erro ao adicionar produto:", e);
+                showMessage("Erro ao adicionar produto. Verifique o console.", 'error');
+            }
+        };
+
+        const handleUpdateMaterialStock = async (materialId, newStockValue) => {
+            if (!db || !userId) {
+                showMessage("Aguardando inicialização do sistema...", 'error');
+                return;
+            }
+            if (newStockValue < 0) {
+                showMessage("O estoque não pode ser negativo.", 'error');
+                return;
+            }
+
+            try {
+                const materialRef = doc(db, MATERIALS_COLLECTION_PATH(), materialId);
+                await updateDoc(materialRef, {
+                    stock: parseFloat(newStockValue),
+                });
+                showMessage(`Estoque do material atualizado com sucesso para ${formatStock(newStockValue)}!`, 'success');
+                closeModal('stockEdit');
+            } catch (e) {
+                console.error("Erro ao atualizar estoque do material:", e);
+                showMessage("Erro ao atualizar estoque. Verifique o console.", 'error');
+            }
+        };
+        
+        // --- Ordem de Fabricação (Baixa de Estoque) ---
+
+        const checkProductionFeasibility = async () => {
+            if (!db || !productionProductId || productionQuantity <= 0 || !userId) return;
+
+            productionStatus = 'checking';
+            updateProductionButtons();
+
+            const product = products.find(p => p.id === productionProductId);
+            if (!product || !product.bom || product.bom.length === 0) {
+                showMessage("O produto selecionado não tem Lista de Materiais definida.", 'error');
+                productionStatus = null;
+                updateProductionButtons();
+                return;
+            }
+
+            const materialMap = materials.reduce((acc, m) => { acc[m.id] = m; return acc; }, {});
+
+            const shortageDetails = [];
+
+            // 1. Checagem de disponibilidade
+            for (const item of product.bom) {
+                const material = materialMap[item.materialId];
+                if (!material) continue;
+
+                // O campo `quantity` no BOM já é um número (float) com alta precisão (até 8 casas)
+                const required = item.quantity * productionQuantity;
+                
+                // O campo `stock` no material já é um número (float) com alta precisão
+                if (material.stock < required) {
+                    shortageDetails.push({
+                        name: material.name,
+                        required: required.toFixed(8), // Mantém a precisão para exibição
+                        available: material.stock.toFixed(8),
+                        unit: material.unit
+                    });
+                }
+            }
+
+            if (shortageDetails.length > 0) {
+                const detailsHtml = shortageDetails.map((s, i) => `
+                    <p class="text-xs">
+                        - ${s.name}: Necessário <span class="font-bold">${formatStock(s.required)}</span> ${s.unit}, Disponível <span class="font-bold">${formatStock(s.available)}</span> ${s.unit}
+                    </p>
+                `).join('');
+                
+                const msg = `
+                    <div class="text-left">
+                        <p class="font-semibold mb-2">Estoque Insuficiente para Fabricar o Produto!</p>
+                        ${detailsHtml}
+                    </div>
+                `;
+                showMessage(msg, 'error', 10000);
+                productionStatus = null;
+            } else {
+                showMessage(`Estoque disponível para fabricar ${productionQuantity}x ${product.name}.`, 'success');
+                productionStatus = 'ready';
+            }
+            updateProductionButtons();
+        };
+
+        const executeProductionOrder = async () => {
+            if (!db || !productionProductId || productionQuantity <= 0 || productionStatus !== 'ready' || !userId) return;
+
+            productionStatus = 'producing';
+            updateProductionButtons();
+
+            const product = products.find(p => p.id === productionProductId);
+            let consumptionDetails = [];
+
+            if (!product || !product.bom || product.bom.length === 0) {
+                showMessage("Erro: Produto ou BOM inválido.", 'error');
+                productionStatus = null;
+                updateProductionButtons();
+                return;
+            }
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const materialDocs = await Promise.all(
+                        product.bom.map(item => transaction.get(doc(db, MATERIALS_COLLECTION_PATH(), item.materialId)))
+                    );
+
+                    const updates = [];
+                    consumptionDetails = [];
+
+                    for (let i = 0; i < product.bom.length; i++) {
+                        const bomItem = product.bom[i];
+                        const materialDoc = materialDocs[i];
+                        const material = materials.find(m => m.id === bomItem.materialId);
+
+                        if (!materialDoc.exists() || !material) {
+                            throw new Error(`Material (ID: ${bomItem.materialId}) não encontrado.`);
+                        }
+
+                        const materialData = materialDoc.data();
+                        const required = bomItem.quantity * productionQuantity; // Cálculo com floats de alta precisão
+                        const newStock = materialData.stock - required;
+
+                        if (newStock < 0) {
+                            throw new Error(`Estoque de ${materialData.name} insuficiente. Falta: ${formatStock(Math.abs(newStock))} ${materialData.unit}`);
+                        }
+
+                        updates.push({
+                            ref: materialDoc.ref,
+                            newStock: newStock
+                        });
+                        
+                        consumptionDetails.push({
+                            name: material.name,
+                            required: required.toFixed(8), // Mantém a precisão na string
+                            unit: material.unit,
+                            stockBefore: materialData.stock.toFixed(8),
+                            stockAfter: newStock.toFixed(8)
+                        });
+                    }
+
+                    updates.forEach(update => {
+                        transaction.update(update.ref, { stock: update.newStock });
+                    });
+                });
+
+                // Transação bem-sucedida, atualiza o relatório
+                lastReport = {
+                    productName: product.name,
+                    quantityProduced: productionQuantity,
+                    consumption: consumptionDetails,
+                    executionDate: new Date().toLocaleString('pt-BR'),
+                    executedBy: userId,
+                };
+                renderReportButton(); // Atualiza a visibilidade do botão de relatório
+
+                showMessage(`Ordem de Fabricação concluída! Baixa de estoque para ${productionQuantity}x ${product.name} realizada.`, 'success', 8000);
+                productionStatus = null;
+                productionQuantity = 1; // Reset da quantidade
+                document.getElementById('production-quantity-input').value = 1;
+            } catch (e) {
+                const errorMsg = e.message.includes('insuficiente') ? e.message : 'Falha na transação de estoque. Verifique o console.';
+                console.error("Erro na Ordem de Fabricação (Transação):", e);
+                showMessage(errorMsg, 'error', 10000);
+            } finally {
+                 productionStatus = null;
+                 updateProductionButtons();
+            }
+        };
+        
+        // --- Relatório Helper ---
+        const generateReportContent = (reportData) => {
+            if (!reportData) return "Nenhum relatório de produção encontrado.";
+
+            let content = `# Relatório de Ordem de Fabricação\n\n`;
+            content += `## Detalhes da Execução\n\n`;
+            content += `- **Produto Fabricado:** ${reportData.productName}\n`;
+            content += `- **Quantidade Fabricada:** ${reportData.quantityProduced}\n`;
+            content += `- **Data/Hora:** ${reportData.executionDate}\n`;
+            content += `- **ID do Usuário:** \`${reportData.executedBy}\`\n\n`;
+            
+            content += `## Materiais Consumidos (Baixa de Estoque)\n\n`;
+            
+            content += `| Material | Consumido | Unidade | Estoque Antes | Estoque Depois |\n`;
+            content += `| :--- | :---: | :---: | :---: | :---: |\n`;
+            
+            reportData.consumption.forEach(item => {
+                content += `| ${item.name} | ${formatStock(item.required)} | ${item.unit} | ${formatStock(item.stockBefore)} | ${formatStock(item.stockAfter)} |\n`;
+            });
+            
+            content += `\n---\n`;
+            content += `*Este relatório registra a baixa de estoque realizada no Firestore para a Ordem de Fabricação.*`;
+
+            return content;
+        };
+
+
+        // --- Funções de Modal ---
+
+        const renderModal = (id, title, contentHtml, maxWidth = 'max-w-lg') => {
+            return `
+                <div id="modal-${id}" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex justify-center items-center p-4 modal-overlay" style="display: none;">
+                    <div class="bg-gray-800 text-gray-100 rounded-xl shadow-2xl w-full ${maxWidth} max-h-[90vh] flex flex-col modal-content">
+                        <div class="p-6 border-b border-gray-700 flex justify-between items-center">
+                            <h2 class="text-xl font-extrabold text-white">${title}</h2>
+                            <button class="btn-close-modal text-gray-400 hover:text-gray-300 transition" data-modal-id="${id}">
+                                <i data-lucide="x-circle" class="w-6 h-6"></i>
+                            </button>
+                        </div>
+                        <div class="p-6 flex-grow overflow-y-auto">
+                            ${contentHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+        
+        const openModal = (id) => {
+             // Injeta o HTML do modal correspondente no container
+             const container = document.getElementById('modal-container');
+             let modalHtml = '';
+             let title = '';
+             let content = '';
+             let maxWidth = 'max-w-lg';
+
+             if (id === 'material') {
+                 title = 'Novo Insumo ou Embalagem';
+                 content = `
+                    <form id="form-new-material" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300">Nome do Material</label>
+                            <input type="text" id="material-name" class="mt-1 w-full p-3 border border-gray-600 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 bg-gray-900 text-white" required/>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300">Tipo</label>
+                            <select id="material-type" class="mt-1 w-full p-3 border border-gray-600 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 bg-gray-900 text-white">
+                                <option value="Insumo">Insumo (Matéria-Prima)</option>
+                                <option value="Embalagem">Embalagem</option>
+                            </select>
+                        </div>
+                        <div class="flex space-x-4">
+                            <div class="flex-1">
+                                <label class="block text-sm font-medium text-gray-300">Estoque Inicial (Use vírgula como separador decimal)</label>
+                                <!-- Importante: type="text" para permitir a vírgula -->
+                                <input type="text" id="material-stock" value="0" placeholder="Ex: 0,00045" class="mt-1 w-full p-3 border border-gray-600 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 bg-gray-900 text-white" required/>
+                            </div>
+                            <div class="w-24">
+                                <label class="block text-sm font-medium text-gray-300">Unidade (Ex: KG, UN)</label>
+                                <input type="text" id="material-unit" value="UN" class="mt-1 w-full p-3 border border-gray-600 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-center bg-gray-900 text-white" maxlength="4" required/>
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-400">O estoque inicial é armazenado com alta precisão (até 8 casas decimais).</p>
+                        <div class="pt-4 flex justify-end">
+                            <button type="submit" class="py-2 px-4 inline-flex items-center border border-transparent rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 transition">
+                                <i data-lucide="save" class="w-5 h-5 mr-2"></i> Salvar Material
+                            </button>
+                        </div>
+                    </form>
+                 `;
+             } else if (id === 'product') {
+                 title = 'Novo Produto Acabado';
+                 content = `
+                    <form id="form-new-product" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300">Nome do Produto Acabado</label>
+                            <input type="text" id="product-name" class="mt-1 w-full p-3 border border-gray-600 rounded-lg focus:ring-green-500 focus:border-green-500 bg-gray-900 text-white" required/>
+                        </div>
+                        <div class="w-32">
+                            <label class="block text-sm font-medium text-gray-300">Unidade (Ex: UN, CX)</label>
+                            <input type="text" id="product-unit" value="UN" class="mt-1 w-full p-3 border border-gray-600 rounded-lg focus:ring-green-500 focus:border-green-500 text-center bg-gray-900 text-white" maxlength="4" required/>
+                        </div>
+                        <p class="text-sm text-gray-400 pt-2">A Lista de Materiais (BOM) do Produto será configurada após o cadastro, no botão "Gerenciar Lista de Materiais (BOM)" do produto.</p>
+                        <div class="pt-4 flex justify-end">
+                            <button type="submit" class="py-2 px-4 inline-flex items-center border border-transparent rounded-lg text-white bg-green-600 hover:bg-green-700 transition">
+                                <i data-lucide="save" class="w-5 h-5 mr-2"></i> Salvar Produto
+                            </button>
+                        </div>
+                    </form>
+                 `;
+             } else if (id === 'stockEdit') {
+                 if (!materialToEditStock) return;
+                 title = `Ajustar Estoque: ${materialToEditStock.name}`;
+                 maxWidth = 'max-w-xl';
+                 content = renderStockEditModalContent();
+             } else if (id === 'bom') {
+                 if (!selectedProduct) return;
+                 title = 'Lista de Materiais (BOM) do Produto';
+                 maxWidth = 'max-w-2xl';
+                 content = renderBomModalContent();
+             } else if (id === 'report') {
+                if (!lastReport) return;
+                title = 'Relatório de Ordem de Fabricação';
+                maxWidth = 'max-w-3xl';
+                content = renderReportModalContent();
+             }
+             
+             modalHtml = renderModal(id, title, content, maxWidth);
+             container.innerHTML = modalHtml; // Substitui o conteúdo do container
+             
+             document.getElementById(`modal-${id}`).style.display = 'flex';
+             lucide.createIcons(); // Garante que ícones no modal sejam renderizados
+
+             // Adiciona listeners específicos do modal
+             if (id === 'material') {
+                // Listener para normalizar a entrada do estoque antes de salvar
+                document.getElementById('material-stock').onblur = (e) => {
+                    const rawValue = e.target.value || '0';
+                    const cleanValue = rawValue.replace(/\./g, '').replace(',', '.');
+                    const parsedValue = parseFloat(cleanValue);
+                    e.target.value = formatInputQuantity(parsedValue);
+                };
+                
+                document.getElementById('form-new-material').onsubmit = (e) => {
+                    e.preventDefault();
+                    handleAddMaterial(
+                        document.getElementById('material-name').value,
+                        document.getElementById('material-type').value,
+                        document.getElementById('material-stock').value, // Valor cru com vírgula para ser tratado em handleAddMaterial
+                        document.getElementById('material-unit').value
+                    );
+                };
+             } else if (id === 'product') {
+                document.getElementById('form-new-product').onsubmit = (e) => {
+                    e.preventDefault();
+                    handleAddProduct(
+                        document.getElementById('product-name').value,
+                        document.getElementById('product-unit').value
+                    );
+                };
+             }
+        };
+
+        const closeModal = (id) => {
+            const modalElement = document.getElementById(`modal-${id}`);
+            if (modalElement) {
+                modalElement.style.display = 'none';
+                // Limpa o estado temporário do modal ao fechar
+                if (id === 'bom') {
+                    selectedProduct = null;
+                    tempBom = [];
+                }
+                if (id === 'stockEdit') {
+                    materialToEditStock = null;
+                }
+                
+                // Remove o conteúdo do modal do DOM para limpar listeners e evitar duplicação
+                document.getElementById('modal-container').innerHTML = '';
+            }
+        };
+
+        // --- Conteúdo Específico dos Modais ---
+
+        const renderReportModalContent = () => {
+             const reportMarkdown = generateReportContent(lastReport);
+
+             return `
+                 <div class="space-y-4">
+                    <p class="text-sm text-gray-400">O conteúdo abaixo está em formato Markdown. Você pode copiá-lo e colá-lo em um editor de texto para gerar um PDF ou HTML.</p>
+                    
+                    <button id="btn-copy-report" class="w-full py-2 px-4 inline-flex items-center justify-center border border-transparent rounded-lg text-white bg-blue-600 hover:bg-blue-700 transition">
+                        <i data-lucide="copy" class="w-4 h-4 mr-2"></i> Copiar Conteúdo para Exportação
+                    </button>
+                    
+                    <div class="bg-gray-700 p-4 rounded-lg text-white font-mono text-sm overflow-x-auto whitespace-pre-wrap">
+                        ${reportMarkdown}
+                    </div>
+                </div>
+             `;
+        };
+        
+        const renderStockEditModalContent = () => {
+             const stock = materialToEditStock.stock;
+             const unit = materialToEditStock.unit;
+             
+             // Variáveis de estado do modal de edição (locais)
+             let isAbsolute = true;
+             let newStock = stock;
+             
+             const updateContent = () => {
+                const inputElement = document.getElementById('stock-input');
+                const finalStockElement = document.getElementById('final-stock-display');
+                const modeToggleAbsolute = document.getElementById('toggle-absolute');
+                const modeToggleDelta = document.getElementById('toggle-delta');
+                const labelElement = document.getElementById('stock-label');
+                const saveButton = document.getElementById('btn-save-stock-edit');
+                
+                if (!inputElement || !finalStockElement || !modeToggleAbsolute || !modeToggleDelta || !labelElement || !saveButton) return;
+                
+                // NOVO PARSING: Trata a entrada com vírgula (converte para float)
+                const rawInput = inputElement.value || '0';
+                const cleanInput = rawInput.replace(/\./g, '').replace(',', '.');
+                const currentInput = parseFloat(cleanInput) || 0;
+                
+                let calculatedFinalStock;
+
+                if (isAbsolute) {
+                    calculatedFinalStock = currentInput;
+                    modeToggleAbsolute.classList.add('bg-indigo-600', 'shadow-md');
+                    modeToggleAbsolute.classList.remove('bg-gray-600', 'text-gray-100');
+                    modeToggleDelta.classList.remove('bg-indigo-600', 'shadow-md');
+                    modeToggleDelta.classList.add('bg-gray-600', 'text-gray-100');
+                    labelElement.textContent = "Novo Valor Absoluto de Estoque";
+                } else {
+                    calculatedFinalStock = stock + currentInput;
+                    modeToggleDelta.classList.add('bg-indigo-600', 'shadow-md');
+                    modeToggleDelta.classList.remove('bg-gray-600', 'text-gray-100');
+                    modeToggleAbsolute.classList.remove('bg-indigo-600', 'shadow-md');
+                    modeToggleAbsolute.classList.add('bg-gray-600', 'text-gray-100');
+                    labelElement.textContent = "Ajuste (Valor Positivo para Adicionar, Negativo para Remover)";
+                }
+                
+                // Atualiza a exibição do estoque final
+                finalStockElement.innerHTML = `
+                    Estoque Final Calculado: <span class="${calculatedFinalStock < 0 ? 'text-red-500 font-bold' : 'text-gray-400'}">
+                        ${formatStock(calculatedFinalStock) || '0,00'} ${unit}
+                    </span>
+                    ${calculatedFinalStock < 0 ? ' (<span class="text-red-500 font-bold">Estoque Final Negativo Não Permitido!</span>)' : ''}
+                `;
+                
+                // Desabilita o botão se for inválido
+                saveButton.disabled = calculatedFinalStock < 0 || isNaN(currentInput);
+             };
+             
+             // Cria o HTML inicial com placeholders para os valores dinâmicos
+             let content = `
+                <div class="space-y-6">
+                    <p class="text-lg font-medium text-gray-200">
+                        Estoque Atual: <span class="font-extrabold text-blue-400">${formatStock(stock)}</span> ${unit}
+                    </p>
+
+                    <div class="flex space-x-4">
+                        <button id="toggle-absolute" class="flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition bg-indigo-600 text-white shadow-md">
+                            Valor Absoluto (Setar Novo Estoque)
+                        </button>
+                         <button id="toggle-delta" class="flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition bg-gray-600 text-gray-100 hover:bg-gray-500">
+                            Ajuste (Adicionar/Remover)
+                        </button>
+                    </div>
+
+                    <div>
+                        <label id="stock-label" class="block text-sm font-medium text-gray-300">
+                            Novo Valor Absoluto de Estoque
+                        </label>
+                        <!-- Importante: type="text" para permitir a vírgula -->
+                        <input
+                            type="text"
+                            id="stock-input"
+                            placeholder="Ex: 0,00045"
+                            value="${formatInputQuantity(stock)}"
+                            class="mt-1 w-full p-3 border border-gray-600 rounded-lg text-2xl text-center font-mono focus:ring-indigo-500 focus:border-indigo-500 bg-gray-900 text-white"
+                            required
+                        />
+                        <p id="final-stock-display" class="text-xs mt-1 text-gray-400">
+                            Estoque Final Calculado: ${formatStock(stock)} ${unit}
+                        </p>
+                    </div>
+
+                    <div class="pt-4 flex justify-end space-x-3">
+                        <button onclick="closeModal('stockEdit')" class="py-2 px-4 border border-gray-600 rounded-lg text-gray-300 hover:bg-gray-600 transition">
+                            Cancelar
+                        </button>
+                        <button
+                            id="btn-save-stock-edit"
+                            class="py-2 px-4 inline-flex items-center border border-transparent rounded-lg text-white bg-green-600 hover:bg-green-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed"
+                        >
+                            <i data-lucide="save" class="w-5 h-5 mr-2"></i>
+                            Salvar Ajuste
+                        </button>
+                    </div>
+                </div>
+             `;
+             
+             // Espera o evento de abertura do modal (setTimeout para garantir que o HTML está no DOM)
+             setTimeout(() => {
+                 const inputElement = document.getElementById('stock-input');
+                 const btnSave = document.getElementById('btn-save-stock-edit');
+                 const toggleAbsolute = document.getElementById('toggle-absolute');
+                 const toggleDelta = document.getElementById('toggle-delta');
+
+                 const saveHandler = () => {
+                     // NOVO PARSING: Trata a entrada com vírgula antes de salvar
+                     const rawValue = inputElement.value || '0';
+                     const cleanValue = rawValue.replace(/\./g, '').replace(',', '.');
+                     const parsedValue = parseFloat(cleanValue);
+
+                     if (isNaN(parsedValue)) {
+                         showMessage("Valor inválido inserido.", 'error');
+                         return;
+                     }
+                     
+                     const finalStock = isAbsolute ? parsedValue : stock + parsedValue;
+                     
+                     if (finalStock >= 0) {
+                         handleUpdateMaterialStock(materialToEditStock.id, finalStock);
+                     } else {
+                         showMessage("Estoque final não pode ser negativo.", 'error');
+                     }
+                 };
+
+                 const changeMode = (absolute) => {
+                    isAbsolute = absolute;
+                    // Ao mudar o modo, reseta o valor do input para o valor padrão
+                    newStock = absolute ? stock : 0;
+                    inputElement.value = formatInputQuantity(newStock); // Usa o novo formatador
+                    updateContent();
+                 };
+                 
+                 // Adiciona listeners
+                 inputElement.oninput = () => {
+                    // Permite vírgula e ponto (que será removido no parsing)
+                    inputElement.value = inputElement.value.replace(/[^0-9,.]/g, ''); 
+                    updateContent();
+                 };
+                 
+                 // Adiciona onblur para formatar o valor quando o usuário sair do campo
+                 inputElement.onblur = (e) => {
+                    // Garante que o valor digitado é convertido para o formato float e re-formatado para exibição normalizada
+                    const rawValue = e.target.value || '0';
+                    const cleanValue = rawValue.replace(/\./g, '').replace(',', '.');
+                    const parsedValue = parseFloat(cleanValue);
+                    e.target.value = formatInputQuantity(parsedValue);
+                 };
+
+                 btnSave.onclick = saveHandler;
+                 toggleAbsolute.onclick = () => changeMode(true);
+                 toggleDelta.onclick = () => changeMode(false);
+                 
+                 updateContent(); // Renderiza o estado inicial correto
+             }, 10);
+             
+             return content;
+        };
+        
+        const renderBomModalContent = () => {
+            // As funções internas do BOM dependem de tempBom, que é atualizado dinamicamente.
+            
+            const handleBomQuantityChange = (materialId, value) => {
+                // NOVO PARSING: Remove separadores de milhar (ponto) e substitui a vírgula por ponto
+                const cleanValue = value.replace(/\./g, '').replace(',', '.'); 
+                const newQuantity = parseFloat(cleanValue) || 0;
+                
+                // 1. Apenas atualiza o estado tempBom. Não re-renderiza a lista (melhor UX para digitação).
+                tempBom = tempBom.map(item => 
+                    item.materialId === materialId ? { ...item, quantity: newQuantity } : item
+                );
+                // O valor exibido no input permanece como o usuário digitou até ele tirar o foco.
+            };
+            
+            const handleBomRemoveMaterial = (materialId) => {
+                tempBom = tempBom.filter(item => item.materialId !== materialId);
+                // Re-renderiza tudo (lista de BOM e select de adição) - O re-render total é seguro para adição/remoção.
+                openModal('bom'); 
+            };
+            
+            const handleBomAddMaterial = (materialId) => {
+                const material = materials.find(m => m.id === materialId);
+                if (!material || tempBom.some(item => item.materialId === material.id)) return;
+
+                tempBom = [
+                    ...tempBom,
+                    { materialId: material.id, materialName: material.name, quantity: 1, unit: material.unit }
+                ];
+                // Re-renderiza tudo (lista de BOM e select de adição)
+                openModal('bom');
+            };
+            
+            const saveBom = async () => {
+                if (!selectedProduct || !db) return;
+                
+                // Antes de salvar, garante que todas as quantidades são > 0
+                const validBom = tempBom.filter(item => item.quantity > 0);
+                
+                if (validBom.length !== tempBom.length) {
+                    showMessage("Atenção: Apenas materiais com quantidade maior que zero serão salvos.", 'error');
+                }
+                
+                const newBom = validBom.map(({ materialName, unit, ...rest }) => rest);
+
+                try {
+                    await setDoc(doc(db, PRODUCTS_COLLECTION_PATH(), selectedProduct.id), {
+                        ...selectedProduct,
+                        bom: newBom
+                    });
+                    showMessage(`Lista de materiais para ${selectedProduct.name} atualizada.`, 'success');
+                    closeModal('bom');
+                } catch (e) {
+                    console.error("Erro ao salvar BOM:", e);
+                    showMessage("Erro ao salvar a Lista de Materiais.", 'error');
+                }
+            };
+
+            const availableMaterials = materials.filter(m =>
+                !tempBom.some(item => item.materialId === m.id)
+            );
+
+            // FUNÇÃO PARA ATUALIZAR APENAS A LISTA DE MATERIAIS, INCLUINDO LISTENERS
+            const updateBomList = () => {
+                const listContainer = document.getElementById('bom-list-container');
+                if (!listContainer) return;
+                
+                const bomListHtml = tempBom.length === 0 ? 
+                    `<p class="text-gray-400 italic">Nenhum material associado. Adicione abaixo.</p>`
+                    : tempBom.map(item => `
+                        <div class="flex items-center space-x-3 bg-gray-700 p-3 rounded-lg border border-gray-600">
+                            <span class="flex-1 font-medium text-gray-100">${item.materialName}</span>
+                            <div class="flex items-center">
+                                <!-- Importante: type="text" para permitir a vírgula -->
+                                <input
+                                    type="text"
+                                    placeholder="0,00000001"
+                                    value="${formatInputQuantity(item.quantity)}"
+                                    data-material-id="${item.materialId}"
+                                    class="bom-quantity-input w-28 text-center p-2 border border-gray-600 rounded-l-lg font-mono focus:ring-blue-500 focus:border-blue-500 bg-gray-900 text-white"
+                                />
+                                <span class="p-2 bg-gray-600 text-gray-100 rounded-r-lg text-sm font-semibold">${item.unit || 'UN'}</span>
+                            </div>
+                            <button
+                                data-material-id="${item.materialId}"
+                                class="btn-remove-bom p-2 text-red-400 hover:bg-red-900 rounded-full transition"
+                            >
+                                <i data-lucide="trash-2" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    `).join('');
+                
+                listContainer.innerHTML = bomListHtml; // Atualiza o HTML
+                
+                // Re-adiciona os listeners após o re-render
+                listContainer.querySelectorAll('.bom-quantity-input').forEach(input => {
+                    
+                    // ONINPUT: Permite a digitação livre, atualizando apenas o estado interno.
+                    input.oninput = (e) => {
+                        // Permite vírgula e ponto (que será removido no parsing)
+                        e.target.value = e.target.value.replace(/[^0-9,.]/g, ''); 
+                        handleBomQuantityChange(e.target.dataset.materialId, e.target.value);
+                    };
+                    
+                    // ONBLUR: Normaliza o valor visualmente para garantir o formato correto e alta precisão.
+                    input.onblur = (e) => {
+                        const materialId = e.target.dataset.materialId;
+                        const item = tempBom.find(i => i.materialId === materialId);
+                        if (item) {
+                            // Atualiza o input com o valor formatado do float armazenado (ex: 0,00045)
+                            e.target.value = formatInputQuantity(item.quantity);
+                        }
+                    };
+                });
+                listContainer.querySelectorAll('.btn-remove-bom').forEach(btn => {
+                    btn.onclick = (e) => handleBomRemoveMaterial(e.currentTarget.dataset.materialId);
+                });
+                lucide.createIcons();
+            };
+
+            const selectOptionsHtml = availableMaterials.map(m => `
+                <option value="${m.id}">${m.name} (${m.type}) - ${m.unit}</option>
+            `).join('');
+
+            const content = `
+                <div class="p-6 flex-grow overflow-y-auto">
+                    <h3 class="text-xl font-semibold mb-3 text-white">Insumos e Embalagens Consumidos:</h3>
+                    <p class="text-sm text-gray-400 mb-4">
+                        <span class="font-bold text-yellow-300">Atenção:</span> Use a vírgula (,) para o separador decimal. O valor será normalizado e exibido corretamente após tirar o foco (clicar fora) do campo.
+                    </p>
+                    <div id="bom-list-container" class="space-y-3">
+                        <!-- Itens do BOM serão injetados aqui via updateBomList -->
+                    </div>
+
+                    <div class="mt-6 pt-4 border-t border-gray-700">
+                        <h3 class="text-xl font-semibold mb-3 text-white">Adicionar Material:</h3>
+                        <select id="bom-add-select" class="w-full p-3 border border-gray-600 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 bg-gray-900 text-white">
+                            <option value="" disabled selected>Selecione um insumo/embalagem</option>
+                            ${selectOptionsHtml}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="p-6 border-t border-gray-700 flex justify-end space-x-3">
+                    <button onclick="closeModal('bom')" class="py-2 px-4 border border-gray-600 rounded-lg text-gray-300 hover:bg-gray-600 transition">
+                        Cancelar
+                    </button>
+                    <button id="btn-save-bom" class="py-2 px-4 inline-flex items-center border border-transparent rounded-lg text-white bg-green-600 hover:bg-green-700 transition">
+                        <i data-lucide="check-circle" class="w-5 h-5 mr-2"></i> Salvar Lista de Materiais
+                    </button>
+                </div>
+            `;
+            
+            // Adiciona listeners globais para o modal de BOM
+            setTimeout(() => {
+                document.getElementById('bom-add-select').onchange = (e) => handleBomAddMaterial(e.target.value);
+                document.getElementById('btn-save-bom').onclick = saveBom;
+                updateBomList(); // Inicia a lista e os listeners
+            }, 10);
+
+            return content;
+        };
+        
+        // --- Setup e Listeners Principais ---
+
+        const initFirebase = async () => {
+            document.getElementById('user-id-display').innerHTML = 'Usuário ID: Carregando...';
+
+            let finalUserId = crypto.randomUUID();
+
+            try {
+                if (initialAuthToken) {
+                    const userCredential = await signInWithCustomToken(auth, initialAuthToken);
+                    finalUserId = userCredential.user.uid;
+                } else {
+                    const userCredential = await signInAnonymously(auth);
+                    finalUserId = userCredential.user.uid;
+                }
+            } catch (error) {
+                console.error("Erro na autenticação. Tentando sign-in anônimo como fallback...", error);
+                try {
+                    if (!auth.currentUser) {
+                        const userCredential = await signInAnonymously(auth);
+                        finalUserId = userCredential.user.uid;
+                    } else {
+                         finalUserId = auth.currentUser.uid;
+                    }
+                } catch (anonError) {
+                    console.error("Erro final ao autenticar anonimamente:", anonError);
+                }
+            }
+            
+            userId = finalUserId;
+            isAuthReady = true;
+            document.getElementById('user-id-display').innerHTML = `Usuário ID: ${userId}`;
+            loadListeners();
+        };
+
+        const loadListeners = () => {
+            if (!isAuthReady || !userId || !db) return;
+
+            // Listener de Materiais
+            const qMaterials = query(collection(db, MATERIALS_COLLECTION_PATH()));
+            onSnapshot(qMaterials, (snapshot) => {
+                materials = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data(),
+                    stock: doc.data().stock || 0
+                }));
+                renderApp();
+            }, (error) => {
+                console.error("Erro ao buscar Materiais:", error);
+            });
+
+            // Listener de Produtos Acabados
+            const qProducts = query(collection(db, PRODUCTS_COLLECTION_PATH()));
+            onSnapshot(qProducts, (snapshot) => {
+                products = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data(),
+                    bom: doc.data().bom || []
+                }));
+                renderApp();
+            }, (error) => {
+                console.error("Erro ao buscar Produtos Acabados:", error);
+            });
+        };
+
+        // --- Event Handlers Globais ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. Inicializa os ícones Lucide no HTML estático
+            lucide.createIcons(); 
+            
+            // 2. Inicializa o Firebase e carrega os dados
+            if (app) {
+                initFirebase();
+            } else {
+                document.getElementById('user-id-display').innerHTML = 'Erro: Configuração do Firebase ausente.';
+                showMessage('Erro ao carregar o Firebase. Verifique a configuração.', 'error');
+            }
+
+            // --- Listeners de Abertura de Modais ---
+            document.getElementById('btn-new-material').onclick = () => openModal('material');
+            document.getElementById('btn-new-product').onclick = () => openModal('product');
+            document.getElementById('btn-report-modal').onclick = () => openModal('report');
+
+            // Listener de fechamento de modais (para o overlay e o botão X)
+            document.getElementById('modal-container').addEventListener('click', (e) => {
+                if (e.target.classList.contains('modal-overlay')) {
+                    const modalId = e.target.querySelector('.modal-content')?.parentElement.id.replace('modal-', '');
+                    if (modalId) closeModal(modalId);
+                }
+                if (e.target.closest('.btn-close-modal')) {
+                    const modalId = e.target.closest('.btn-close-modal').dataset.modalId;
+                    if (modalId) closeModal(modalId);
+                }
+            });
+
+            // Listener para abrir o modal de BOM (delegação de evento)
+            document.getElementById('products-container').addEventListener('click', (e) => {
+                const btn = e.target.closest('.btn-open-bom');
+                if (btn) {
+                    const productData = JSON.parse(btn.dataset.product);
+                    selectedProduct = productData;
+                    // Prepara o tempBom com o nome do material para exibição
+                    tempBom = productData.bom.map(item => ({
+                        ...item,
+                        materialName: getMaterialNameById(item.materialId),
+                        unit: getMaterialUnitById(item.materialId)
+                    }));
+                    openModal('bom');
+                }
+            });
+
+            // Listener para abrir o modal de ajuste de estoque (delegação de evento)
+            document.getElementById('materials-container').addEventListener('click', (e) => {
+                const btn = e.target.closest('.btn-open-stock-edit');
+                if (btn) {
+                    materialToEditStock = {
+                        id: btn.dataset.materialId,
+                        name: btn.dataset.materialName,
+                        stock: parseFloat(btn.dataset.materialStock),
+                        unit: btn.dataset.materialUnit,
+                    };
+                    openModal('stockEdit');
+                }
+            });
+            
+            // --- Listeners de Produção ---
+            const selectProd = document.getElementById('production-product-select');
+            const inputQty = document.getElementById('production-quantity-input');
+            const btnCheck = document.getElementById('btn-check-feasibility');
+            const btnExecute = document.getElementById('btn-execute-production');
+            
+            selectProd.onchange = (e) => {
+                productionProductId = e.target.value;
+                productionStatus = null;
+                updateProductionButtons();
+            };
+
+            inputQty.oninput = (e) => {
+                productionQuantity = Math.max(1, parseInt(e.target.value) || 1);
+                e.target.value = productionQuantity; // Corrige o input para ser >= 1
+                productionStatus = null;
+                updateProductionButtons();
+            };
+            
+            btnCheck.onclick = checkProductionFeasibility;
+            btnExecute.onclick = executeProductionOrder;
+
+            // Listener para copiar relatório
+             document.getElementById('modal-container').addEventListener('click', (e) => {
+                const btnCopy = e.target.closest('#btn-copy-report');
+                if (btnCopy && lastReport) {
+                    const reportMarkdown = generateReportContent(lastReport);
+                    
+                    const textarea = document.createElement('textarea');
+                    textarea.value = reportMarkdown;
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    
+                    try {
+                        document.execCommand('copy');
+                        showMessage('Relatório copiado para a área de transferência!', 'success', 3000);
+                    } catch (err) {
+                        console.error('Falha ao copiar:', err);
+                        showMessage('Erro ao copiar relatório. Tente manualmente.', 'error', 3000);
+                    }
+                    document.body.removeChild(textarea);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
